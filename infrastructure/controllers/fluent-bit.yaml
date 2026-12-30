@@ -1,0 +1,102 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: fluent
+  namespace: monitoring
+spec:
+  interval: 1h
+  url: https://fluent.github.io/helm-charts
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: fluent-bit
+  namespace: monitoring
+spec:
+  interval: 10m
+  timeout: 10m
+  chart:
+    spec:
+      chart: fluent-bit
+      version: 0.59.1
+      sourceRef:
+        kind: HelmRepository
+        name: fluent
+  values:
+    tolerations:
+      - operator: Exists
+        effect: NoSchedule
+    env:
+      - name: NODE_NAME
+        valueFrom:
+          fieldRef:
+            fieldPath: spec.nodeName
+    daemonSetVolumes:
+      - name: varlog
+        hostPath:
+          path: /var/log
+      - name: runlogjournal
+        hostPath:
+          path: /run/log/journal
+      - name: etcmachineid
+        hostPath:
+          path: /etc/machine-id
+          type: File
+    daemonSetVolumeMounts:
+      - name: varlog
+        mountPath: /var/log
+        readOnly: true
+      - name: runlogjournal
+        mountPath: /run/log/journal
+        readOnly: true
+      - name: etcmachineid
+        mountPath: /etc/machine-id
+        readOnly: true
+    config:
+      inputs: |
+        [INPUT]
+            Name              tail
+            Path              /var/log/containers/*.log
+            multiline.parser  cri
+            Tag               kube.*
+            Mem_Buf_Limit     5MB
+            Skip_Long_Lines   On
+
+        [INPUT]
+            Name              systemd
+            Tag               node.*
+            Path              /run/log/journal
+            Read_From_Tail    On
+            Strip_Underscores On
+      filters: |
+        [FILTER]
+            Name       kubernetes
+            Match      kube.*
+            Merge_Log  On
+            Keep_Log   Off
+
+        [FILTER]
+            Name          record_modifier
+            Match         node.*
+            Allowlist_key MESSAGE
+            Allowlist_key SYSTEMD_UNIT
+      outputs: |
+        [OUTPUT]
+            Name        loki
+            Match       kube.*
+            Host        loki
+            Port        3100
+            Labels      job=containers, namespace=$kubernetes['namespace_name'], pod=$kubernetes['pod_name'], container=$kubernetes['container_name'], node=$kubernetes['host']
+            Remove_Keys kubernetes,stream,logtag,_p
+            Line_Format json
+            Drop_Single_Key On
+
+        [OUTPUT]
+            Name        loki
+            Match       node.*
+            Host        loki
+            Port        3100
+            Labels      job=node, node=${NODE_NAME}, unit=$SYSTEMD_UNIT
+            Remove_Keys SYSTEMD_UNIT
+            Line_Format json
+            Drop_Single_Key On
