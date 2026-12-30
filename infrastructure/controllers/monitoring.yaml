@@ -28,6 +28,7 @@ metadata:
   namespace: monitoring
 spec:
   interval: 10m
+  timeout: 10m
   chart:
     spec:
       chart: prometheus
@@ -52,6 +53,7 @@ metadata:
   namespace: monitoring
 spec:
   interval: 10m
+  timeout: 10m
   chart:
     spec:
       chart: loki
@@ -94,6 +96,7 @@ metadata:
   namespace: monitoring
 spec:
   interval: 10m
+  timeout: 10m
   chart:
     spec:
       chart: tempo
@@ -112,6 +115,7 @@ metadata:
   namespace: monitoring
 spec:
   interval: 10m
+  timeout: 10m
   chart:
     spec:
       chart: grafana
