@@ -37,6 +37,9 @@ spec:
         kind: HelmRepository
         name: prometheus-community
   values:
+    server:
+      global:
+        scrape_interval: 15s
     alertmanager:
       enabled: false
     prometheus-pushgateway:
