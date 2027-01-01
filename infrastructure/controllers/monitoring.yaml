@@ -147,3 +147,6 @@ spec:
             type: tempo
             uid: tempo
             url: http://tempo:3200
+    sidecar:
+      dashboards:
+        enabled: true
